@@ -1,0 +1,887 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<link rel="icon" href="data:," />
+<title>Jenkins Pipeline Script Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#eef1f8; --card:#ffffff; --card2:#f6f8fd; --ink:#101828; --muted:#5b6b85;
+    --line:#dbe2f0; --accent:#ea580c; --accent-ink:#ffffff; --cyan:#0284c7;
+    --green:#059669; --red:#dc2626; --amber:#b45309; --amber-bg:#fff7e6;
+    --code-bg:#0b0f1e; --code-ink:#dbe7ff; --code-dim:#5f7195; --code-stage:#ffb86b;
+    --chip:#e8eefb; --shadow:0 10px 30px rgba(16,24,40,.08);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0b0f1e; --card:#131a30; --card2:#0f1628; --ink:#e8ecf8; --muted:#93a3c4;
+      --line:#24304f; --accent:#f97316; --cyan:#38bdf8; --green:#34d399; --red:#f87171;
+      --amber:#fbbf24; --amber-bg:#2a2110; --chip:#1b2745; --shadow:0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:"Manrope",system-ui,sans-serif;line-height:1.5;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));}
+  button,input,select{font:inherit}
+  button{min-height:2.75rem;cursor:pointer}
+  .wrap{max-width:1240px;margin:0 auto;padding:20px 16px 48px}
+
+  header.hero{padding:14px 2px 6px}
+  .brandline{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+  .brandtag{font-family:"JetBrains Mono",monospace;font-weight:700;font-size:.82rem;
+    color:var(--accent);border:1.5px solid var(--accent);border-radius:999px;padding:4px 12px}
+  .brandtag.alt{color:var(--cyan);border-color:var(--cyan)}
+  h1{font-size:clamp(1.7rem,4.5vw,2.6rem);line-height:1.12;margin:0 0 10px;font-weight:800;letter-spacing:-.02em}
+  h1 .hl{color:var(--accent)}
+  .sub{color:var(--muted);max-width:760px;margin:0;font-size:1.02rem}
+  .sub b{color:var(--ink)}
+
+  .mismatch{margin:20px 0 4px;background:var(--card);border:1px solid var(--line);
+    border-radius:16px;padding:16px 18px;box-shadow:var(--shadow)}
+  .mismatch h2{margin:0 0 10px;font-size:1rem}
+  .mm-row{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch}
+  .mm-box{flex:1 1 200px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+  .mm-box .lab{font-size:.75rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+  .mm-box code{font-family:"JetBrains Mono",monospace;font-size:1rem;font-weight:700;display:block;margin-top:2px}
+  .mm-box.bad code{color:var(--red)} .mm-box.good code{color:var(--green)}
+  .mm-arrow{display:flex;align-items:center;font-weight:800;color:var(--red);font-size:1.2rem}
+  .mm-note{margin:10px 0 0;color:var(--muted);font-size:.92rem}
+
+  .layout{display:grid;grid-template-columns:1fr;gap:20px;margin-top:20px;align-items:start}
+  @media(min-width:980px){.layout{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}
+    .outcol{position:sticky;top:14px}}
+
+  section.card{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:18px;box-shadow:var(--shadow);margin-bottom:16px}
+  section.card h2{margin:0 0 4px;font-size:1.12rem;display:flex;gap:10px;align-items:center}
+  .stepnum{flex:none;width:28px;height:28px;border-radius:9px;background:var(--accent);color:#fff;
+    display:inline-flex;align-items:center;justify-content:center;font-size:.9rem;font-weight:800}
+  .cardhint{color:var(--muted);font-size:.9rem;margin:0 0 14px 38px}
+  .grid{display:grid;grid-template-columns:1fr;gap:14px}
+  @media(min-width:560px){.grid.two{grid-template-columns:1fr 1fr}}
+  .field label{display:block;font-weight:700;font-size:.92rem;margin-bottom:5px}
+  .field .where{display:block;font-weight:500;color:var(--muted);font-size:.8rem;margin-top:1px}
+  .field input{width:100%;min-height:2.75rem;border:1.5px solid var(--line);border-radius:10px;
+    background:var(--card2);color:var(--ink);padding:9px 12px;
+    font-family:"JetBrains Mono",monospace;font-size:.95rem}
+  .field input:focus{outline:2px solid var(--cyan);outline-offset:1px;border-color:var(--cyan)}
+  .field input.invalid{border-color:var(--red);outline-color:var(--red)}
+  .field .err{display:none;color:var(--red);font-size:.82rem;font-weight:600;margin-top:4px}
+  .field.haserr .err{display:block}
+
+  .toggles{display:grid;grid-template-columns:1fr;gap:10px}
+  @media(min-width:560px){.toggles{grid-template-columns:1fr 1fr}}
+  .toggle{display:flex;gap:12px;align-items:flex-start;background:var(--card2);
+    border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;min-height:44px}
+  .toggle input{appearance:none;flex:none;width:46px;height:26px;border-radius:999px;margin:2px 0 0;
+    background:var(--line);position:relative;cursor:pointer;transition:background .15s}
+  .toggle input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;
+    border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 3px rgba(0,0,0,.3)}
+  .toggle input:checked{background:var(--green)}
+  .toggle input:checked::after{left:23px}
+  .toggle input:disabled{opacity:.4;cursor:not-allowed}
+  .toggle .tname{font-weight:700;font-size:.95rem;display:block}
+  .toggle .tdesc{color:var(--muted);font-size:.83rem;display:block}
+  .toggle.off{opacity:.55}
+
+  .genbar{display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 16px}
+  .btn-generate{flex:1 1 260px;background:var(--accent);color:#fff;border:0;border-radius:14px;
+    font-size:1.12rem;font-weight:800;padding:14px 20px;box-shadow:0 8px 22px rgba(234,88,12,.35)}
+  .btn-generate:active{transform:translateY(1px)}
+  .btn-ghost{background:var(--card);color:var(--ink);border:1.5px solid var(--line);
+    border-radius:14px;font-weight:700;padding:12px 16px}
+  .nopass{display:flex;gap:10px;background:var(--amber-bg);border:1px solid var(--amber);
+    border-radius:12px;padding:12px 14px;font-size:.92rem;margin-bottom:16px}
+  .nopass b{color:var(--amber)}
+
+  .outcard{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    box-shadow:var(--shadow);overflow:hidden}
+  .outhead{padding:16px 18px 12px}
+  .outhead h2{margin:0;font-size:1.12rem}
+  .status{margin-top:10px;border-radius:10px;padding:10px 14px;font-weight:700;font-size:.94rem;
+    background:var(--chip);color:var(--ink)}
+  .status.ok{background:rgba(5,150,105,.14);color:var(--green)}
+  .status.warn{background:var(--amber-bg);color:var(--amber)}
+  .status.bad{background:rgba(220,38,38,.12);color:var(--red)}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .chip{font-family:"JetBrains Mono",monospace;font-size:.8rem;background:var(--chip);
+    border-radius:999px;padding:4px 11px;color:var(--ink)}
+  .warnings{display:none;margin:0 18px 12px;background:rgba(220,38,38,.08);
+    border:1px solid var(--red);border-radius:12px;padding:12px 16px}
+  .warnings.show{display:block}
+  .warnings h3{margin:0 0 6px;color:var(--red);font-size:.98rem}
+  .warnings ul{margin:0;padding-left:20px;font-size:.92rem}
+  .codebox{background:var(--code-bg);color:var(--code-ink);padding:16px 10px 16px 0;
+    font-family:"JetBrains Mono",monospace;font-size:.83rem;line-height:1.55;
+    max-height:640px;overflow-y:auto}
+  .codebox.stale{opacity:.45}
+  .cl{display:flex}
+  .ln{flex:none;width:3em;text-align:right;padding-right:1.1em;color:var(--code-dim);
+    user-select:none;font-size:.78rem;padding-top:.12em}
+  .lc{white-space:pre-wrap;overflow-wrap:anywhere;flex:1;min-width:0}
+  .lc.stage{color:var(--code-stage);font-weight:700}
+  .lc.comment{color:var(--code-dim);font-style:italic}
+  .outactions{display:flex;flex-wrap:wrap;gap:10px;padding:14px 18px 18px}
+  .btn-copy{flex:1 1 170px;background:var(--green);color:#fff;border:0;border-radius:12px;
+    font-weight:800;font-size:1rem;padding:12px 16px}
+  .btn-dl{flex:1 1 170px;background:var(--cyan);color:#fff;border:0;border-radius:12px;
+    font-weight:800;font-size:1rem;padding:12px 16px}
+  .btn-copy:disabled,.btn-dl:disabled{opacity:.45;cursor:not-allowed}
+
+  .checklist{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+  .checklist li{display:flex;gap:11px;background:var(--card2);border:1px solid var(--line);
+    border-radius:12px;padding:11px 14px;font-size:.93rem}
+  .checklist .tick{flex:none;width:24px;height:24px;border-radius:8px;margin-top:1px;
+    background:rgba(5,150,105,.15);color:var(--green);font-weight:800;
+    display:inline-flex;align-items:center;justify-content:center}
+  .checklist code{font-family:"JetBrains Mono",monospace;font-size:.86em;background:var(--chip);
+    border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+  .steps{margin:0;padding-left:22px;display:grid;gap:7px;font-size:.95rem}
+  .steps code{font-family:"JetBrains Mono",monospace;font-size:.88em;background:var(--chip);
+    border-radius:5px;padding:1px 5px}
+  footer{margin-top:26px;text-align:center;color:var(--muted);font-size:.92rem}
+  footer .hash{font-family:"JetBrains Mono",monospace;font-weight:700;color:var(--accent)}
+  footer a{color:var(--cyan);font-weight:700;text-decoration:none;display:inline-block;padding:6px 4px}
+  .toast{position:fixed;left:50%;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translateX(-50%) translateY(80px);background:var(--ink);color:var(--bg);
+    font-weight:700;border-radius:999px;padding:12px 22px;transition:transform .25s;z-index:50;
+    box-shadow:0 10px 30px rgba(0,0,0,.35);max-width:92vw;text-align:center}
+  .toast.show{transform:translateX(-50%) translateY(0)}
+  @media (prefers-reduced-motion: reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <div class="brandline">
+      <span class="brandtag">#buildwithvinit</span>
+      <span class="brandtag alt">Jenkins CI/CD</span>
+    </div>
+    <h1>Pipeline Script Generator — <span class="hl">tool ka naam mismatch, problem khatam</span></h1>
+    <p class="sub">Pipeline fail hone ki sabse common wajah: script me tool ka naam kuch aur, aur Jenkins me tumne naam kuch aur diya.
+    Yahan <b>apne Jenkins me diye hue exact naam</b> bharo, <b>Generate Script</b> dabao — perfect script ready,
+    jisme wahi naam jayenge jo tumne bhare hain. <b>pom.xml</b> aur <b>Dockerfile</b> subfolder me ho to script khud dhoondh legi.</p>
+  </header>
+
+  <div class="mismatch">
+    <h2>Problem ye hoti hai 👇</h2>
+    <div class="mm-row">
+      <div class="mm-box bad"><span class="lab">Copy ki hui script me</span><code>jdk 'jdk17'</code></div>
+      <div class="mm-arrow">≠</div>
+      <div class="mm-box bad"><span class="lab">Tumhare Jenkins me naam</span><code>jdk1947</code></div>
+      <div class="mm-arrow">→</div>
+      <div class="mm-box good"><span class="lab">Is generator se</span><code>jdk 'jdk1947' ✓</code></div>
+    </div>
+    <p class="mm-note">Neeche pehle se Vinit ke successful project wale naam bhare hain. Tumhare naam alag hain to bas badal do — baaki script khud ban jayegi.</p>
+  </div>
+
+  <div class="layout">
+    <div class="formcol">
+      <form id="genForm" novalidate>
+
+        <section class="card">
+          <h2><span class="stepnum">1</span> Jenkins Tools ke naam</h2>
+          <p class="cardhint">Manage Jenkins → Tools me jaakar dekho, har tool ko jo <b>Name</b> diya hai wahi yahan likho. Ek letter bhi alag hua to pipeline fail.</p>
+          <div class="grid two">
+            <div class="field" data-field="jdk">
+              <label for="jdk">JDK tool ka naam <span class="where">Tools → JDK installations → Name</span></label>
+              <input id="jdk" value="jdk1947" autocomplete="off" spellcheck="false">
+              <span class="err"></span>
+            </div>
+            <div class="field" data-field="maven">
+              <label for="maven">Maven tool ka naam <span class="where">Tools → Maven installations → Name</span></label>
+              <input id="maven" value="maven1947" autocomplete="off" spellcheck="false">
+              <span class="err"></span>
+            </div>
+            <div class="field" data-field="scanner">
+              <label for="scanner">SonarScanner tool ka naam <span class="where">Tools → SonarQube Scanner installations → Name</span></label>
+              <input id="scanner" value="sonar-scanner" autocomplete="off" spellcheck="false">
+              <span class="err"></span>
+            </div>
+            <div class="field" data-field="sonarServer">
+              <label for="sonarServer">SonarQube server ka naam <span class="where">Manage Jenkins → System → SonarQube servers → Name</span></label>
+              <input id="sonarServer" value="sonarqube1947" autocomplete="off" spellcheck="false">
+              <span class="err"></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2><span class="stepnum">2</span> Git repo</h2>
+          <p class="cardhint">Jis repo ka code build karna hai. pom.xml subfolder me hai to tension nahi — script khud dhoondhegi.</p>
+          <div class="grid">
+            <div class="field" data-field="gitUrl">
+              <label for="gitUrl">Git repo URL</label>
+              <input id="gitUrl" value="https://github.com/sukhada30github/Jenkins-CICD-Pipeline-Project.git" autocomplete="off" spellcheck="false">
+              <span class="err"></span>
+            </div>
+          </div>
+          <div class="grid two" style="margin-top:14px">
+            <div class="field" data-field="branch">
+              <label for="branch">Branch ka naam</label>
+              <input id="branch" value="main" autocomplete="off" spellcheck="false">
+              <span class="err"></span>
+            </div>
+            <div class="field" data-field="gitCred">
+              <label for="gitCred">Git Credential ID <span class="where">Sirf private repo ke liye. Public hai to khaali chhodo</span></label>
+              <input id="gitCred" value="" placeholder="khaali = public repo" autocomplete="off" spellcheck="false">
+              <span class="err"></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="sonarCard">
+          <h2><span class="stepnum">3</span> SonarQube project</h2>
+          <p class="cardhint">SonarQube dashboard me project isi key se banega. Key me space mat rakho.</p>
+          <div class="grid two">
+            <div class="field" data-field="sonarKey">
+              <label for="sonarKey">Project Key</label>
+              <input id="sonarKey" value="jenkins-cicd" autocomplete="off" spellcheck="false">
+              <span class="err"></span>
+            </div>
+            <div class="field" data-field="sonarName">
+              <label for="sonarName">Project Name</label>
+              <input id="sonarName" value="Jenkins-CICD-Pipeline-Project" autocomplete="off" spellcheck="false">
+              <span class="err"></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="dockerCard">
+          <h2><span class="stepnum">4</span> Docker Hub</h2>
+          <p class="cardhint">Credential ID wahi likho jo Jenkins → Credentials me banayi hai. Username Docker Hub wala — <b>email nahi</b>, warna login fail hota hai.</p>
+          <div class="grid two">
+            <div class="field" data-field="dockerCred">
+              <label for="dockerCred">Docker Credential ID <span class="where">Manage Jenkins → Credentials → ID</span></label>
+              <input id="dockerCred" value="docker-cred" autocomplete="off" spellcheck="false">
+              <span class="err"></span>
+            </div>
+            <div class="field" data-field="dockerUser">
+              <label for="dockerUser">Docker Hub username</label>
+              <input id="dockerUser" value="vinitshimpi" autocomplete="off" spellcheck="false">
+              <span class="err"></span>
+            </div>
+            <div class="field" data-field="imageName">
+              <label for="imageName">Image ka naam <span class="where">Chhote letters me, space nahi</span></label>
+              <input id="imageName" value="jenkins-demo-app" autocomplete="off" spellcheck="false">
+              <span class="err"></span>
+            </div>
+            <div class="field" data-field="appPort">
+              <label for="appPort">App ka port <span class="where">App jis port par chalti hai, jaise 8080</span></label>
+              <input id="appPort" value="8080" inputmode="numeric" autocomplete="off">
+              <span class="err"></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card" id="k8sCard">
+          <h2><span class="stepnum">5</span> Kubernetes deploy</h2>
+          <p class="cardhint">Deployment aur Service ki YAML script ke andar hi ban jayegi — alag file nahi chahiye.</p>
+          <div class="grid two">
+            <div class="field" data-field="namespace">
+              <label for="namespace">Namespace</label>
+              <input id="namespace" value="default" autocomplete="off" spellcheck="false">
+              <span class="err"></span>
+            </div>
+            <div class="field" data-field="replicas">
+              <label for="replicas">Replicas (pods kitne)</label>
+              <input id="replicas" value="2" inputmode="numeric" autocomplete="off">
+              <span class="err"></span>
+            </div>
+            <div class="field" data-field="nodePort">
+              <label for="nodePort">NodePort <span class="where">30000 se 32767 ke beech. App isi port par khulegi</span></label>
+              <input id="nodePort" value="30080" inputmode="numeric" autocomplete="off">
+              <span class="err"></span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2><span class="stepnum">6</span> Kaun se stages chahiye?</h2>
+          <p class="cardhint">Checkout aur Maven Build hamesha rahenge. Baaki stage band karoge to script se hat jayega.</p>
+          <div class="toggles">
+            <label class="toggle" id="tgSonarWrap">
+              <input type="checkbox" id="tgSonar" checked>
+              <span><span class="tname">SonarQube Analysis</span><span class="tdesc">Code quality check SonarQube par</span></span>
+            </label>
+            <label class="toggle" id="tgQualityWrap">
+              <input type="checkbox" id="tgQuality" checked>
+              <span><span class="tname">Quality Gate</span><span class="tdesc">Gate fail to pipeline ruk jayegi. Webhook zaroori hai</span></span>
+            </label>
+            <label class="toggle" id="tgDockerWrap">
+              <input type="checkbox" id="tgDocker" checked>
+              <span><span class="tname">Docker Build &amp; Push</span><span class="tdesc">Image banakar Docker Hub par push</span></span>
+            </label>
+            <label class="toggle" id="tgK8sWrap">
+              <input type="checkbox" id="tgK8s" checked>
+              <span><span class="tname">Deploy to Kubernetes</span><span class="tdesc">kubectl se Deployment + Service apply</span></span>
+            </label>
+            <label class="toggle" id="tgSkipTestsWrap">
+              <input type="checkbox" id="tgSkipTests" checked>
+              <span><span class="tname">Tests skip karo</span><span class="tdesc">Maven build me -DskipTests lagega, build fast hoga</span></span>
+            </label>
+          </div>
+        </section>
+
+        <div class="nopass">
+          <span aria-hidden="true">🔒</span>
+          <span><b>Password yahan kabhi mat likho.</b> Is page par sirf Credential ID jaati hai.
+          Asli password Jenkins → Credentials me safe rehta hai, script me kabhi dikhta nahi.</span>
+        </div>
+
+        <div class="genbar">
+          <button type="submit" class="btn-generate" id="btnGenerate">⚙️ Generate Script</button>
+          <button type="button" class="btn-ghost" id="btnReset">Successful naam wapas lao</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="outcol">
+      <div class="outcard" id="outCard">
+        <div class="outhead">
+          <h2>Tumhari pipeline script</h2>
+          <div class="status" id="statusBox">Script ban rahi hai…</div>
+          <div class="chips" id="chips"></div>
+        </div>
+        <div class="warnings" id="warningsBox">
+          <h3>⚠️ Pehle ye theek karo, phir script perfect hogi</h3>
+          <ul id="warningsList"></ul>
+        </div>
+        <div class="codebox" id="codeBox" aria-label="Generated Jenkins pipeline script"></div>
+        <div class="outactions">
+          <button type="button" class="btn-copy" id="btnCopy">📋 Script Copy karo</button>
+          <button type="button" class="btn-dl" id="btnDownload">⬇️ Jenkinsfile Download</button>
+        </div>
+      </div>
+
+      <section class="card" style="margin-top:16px">
+        <h2><span class="stepnum">✓</span> Build Now se pehle ye check karo</h2>
+        <p class="cardhint">Script perfect tabhi chalegi jab Jenkins me ye sab pehle se set ho. Naam tumhare bhare hue naam se match karke dikhaye hain.</p>
+        <ul class="checklist" id="checklist"></ul>
+      </section>
+
+      <section class="card">
+        <h2><span class="stepnum">▶</span> Script Jenkins me kahan paste karein?</h2>
+        <p class="cardhint" style="margin-bottom:10px">Bas 1 minute ka kaam hai.</p>
+        <ol class="steps">
+          <li>Jenkins dashboard → <b>New Item</b> → naam do → <b>Pipeline</b> select karke OK</li>
+          <li>Neeche <b>Pipeline</b> section me Definition: <code>Pipeline script</code> rakho</li>
+          <li>Upar wali script <b>Copy</b> karke wahan paste karo</li>
+          <li><b>Save</b> → <b>Build Now</b> dabao</li>
+          <li>Har stage green hota dikhega. Koi stage red ho to usi stage ke naam se error padho — naam mismatch wala error ab nahi aayega</li>
+        </ol>
+      </section>
+    </div>
+  </div>
+
+  <footer>
+    <div class="hash">#buildwithvinit</div>
+    <div>
+      <a href="https://www.linkedin.com/in/vinit-shimpi-7a432b436/" target="_blank" rel="noopener">LinkedIn</a> ·
+      <a href="https://github.com/vinitshimpi4-cell" target="_blank" rel="noopener">GitHub</a>
+    </div>
+    <div>Apne doston ko bhi bhej do — unka naam mismatch wala problem bhi khatam ho jayega.</div>
+  </footer>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  "use strict";
+  var DEFAULTS = {
+    jdk:"jdk1947", maven:"maven1947", scanner:"sonar-scanner", sonarServer:"sonarqube1947",
+    gitUrl:"https://github.com/sukhada30github/Jenkins-CICD-Pipeline-Project.git",
+    branch:"main", gitCred:"",
+    sonarKey:"jenkins-cicd", sonarName:"Jenkins-CICD-Pipeline-Project",
+    dockerCred:"docker-cred", dockerUser:"vinitshimpi", imageName:"jenkins-demo-app",
+    appPort:"8080", namespace:"default", replicas:"2", nodePort:"30080"
+  };
+  var TOGGLE_DEFAULTS = { tgSonar:true, tgQuality:true, tgDocker:true, tgK8s:true, tgSkipTests:true };
+  var FIELDS = Object.keys(DEFAULTS);
+  var currentScript = "";
+  var scriptValid = false;
+  var dirty = false;
+
+  function el(id){ return document.getElementById(id); }
+  function val(id){ return el(id).value.trim(); }
+  function on(id){ return el(id).checked; }
+  function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  // Groovy single-quoted string ke liye safe karo
+  function gq(s){ return "'" + s.replace(/\\/g,"\\\\").replace(/'/g,"\\'") + "'"; }
+  function orPlaceholder(v, ph){ return v ? v : ph; }
+
+  function collect(){
+    var v = {};
+    FIELDS.forEach(function(f){ v[f] = val(f); });
+    v.sonar = on("tgSonar"); v.quality = on("tgQuality") && v.sonar;
+    v.docker = on("tgDocker"); v.k8s = on("tgK8s"); v.skipTests = on("tgSkipTests");
+    return v;
+  }
+
+  function validate(v){
+    var errors = {}; // field -> message
+    function req(field, label){
+      if(!v[field]) errors[field] = label + " khaali hai — bharna zaroori hai.";
+    }
+    function noSpace(field, label){
+      if(v[field] && /\s/.test(v[field])) errors[field] = label + " me space nahi chalega. Jenkins me jo exact naam hai wahi likho.";
+    }
+    req("jdk","JDK tool ka naam"); noSpace("jdk","JDK tool ke naam");
+    req("maven","Maven tool ka naam"); noSpace("maven","Maven tool ke naam");
+    if(v.sonar){
+      req("scanner","SonarScanner tool ka naam"); noSpace("scanner","SonarScanner tool ke naam");
+      req("sonarServer","SonarQube server ka naam"); noSpace("sonarServer","SonarQube server ke naam");
+      req("sonarKey","SonarQube Project Key"); noSpace("sonarKey","Project Key");
+      req("sonarName","SonarQube Project Name");
+    }
+    req("gitUrl","Git repo URL");
+    if(v.gitUrl && !/^(https?:\/\/|git@)/.test(v.gitUrl))
+      errors.gitUrl = "Git URL https:// se ya git@ se shuru hona chahiye. Repo page se exact URL copy karo.";
+    req("branch","Branch ka naam"); noSpace("branch","Branch ke naam");
+    if(v.docker || v.k8s){
+      req("dockerUser","Docker Hub username"); noSpace("dockerUser","Docker Hub username");
+      if(v.dockerUser && v.dockerUser.indexOf("@") !== -1)
+        errors.dockerUser = "Ye email lag raha hai. Docker Hub ka username likho, email se login fail hota hai.";
+      req("imageName","Image ka naam");
+      if(v.imageName && !/^[a-z0-9][a-z0-9._-]*$/.test(v.imageName))
+        errors.imageName = "Image ka naam sirf chhote letters, number, - _ . me rakho. Capital letter chalega nahi.";
+    }
+    if(v.docker){
+      req("dockerCred","Docker Credential ID"); noSpace("dockerCred","Docker Credential ID");
+    }
+    if(v.k8s){
+      req("namespace","Namespace"); noSpace("namespace","Namespace");
+      var ap = parseInt(v.appPort,10);
+      if(!v.appPort || isNaN(ap) || ap < 1 || ap > 65535)
+        errors.appPort = "App port 1 se 65535 ke beech ka number rakho, jaise 8080.";
+      var np = parseInt(v.nodePort,10);
+      if(!v.nodePort || isNaN(np) || np < 30000 || np > 32767)
+        errors.nodePort = "NodePort 30000 se 32767 ke beech hona chahiye, jaise 30080.";
+      var rp = parseInt(v.replicas,10);
+      if(!v.replicas || isNaN(rp) || rp < 1 || rp > 10)
+        errors.replicas = "Replicas 1 se 10 ke beech rakho. Practice ke liye 2 sahi hai.";
+    }
+    return errors;
+  }
+
+  function buildScript(v){
+    var jdk = orPlaceholder(v.jdk,"JDK-TOOL-KA-NAAM");
+    var maven = orPlaceholder(v.maven,"MAVEN-TOOL-KA-NAAM");
+    var scanner = orPlaceholder(v.scanner,"SONARSCANNER-TOOL-KA-NAAM");
+    var sonarServer = orPlaceholder(v.sonarServer,"SONARQUBE-SERVER-KA-NAAM");
+    var gitUrl = orPlaceholder(v.gitUrl,"https://github.com/USERNAME/REPO.git");
+    var branch = orPlaceholder(v.branch,"main");
+    var sonarKey = orPlaceholder(v.sonarKey,"PROJECT-KEY");
+    var sonarName = orPlaceholder(v.sonarName,"PROJECT-NAME");
+    var dockerCred = orPlaceholder(v.dockerCred,"DOCKER-CREDENTIAL-ID");
+    var dockerUser = orPlaceholder(v.dockerUser,"dockerhub-username");
+    var imageName = orPlaceholder(v.imageName,"app-image");
+    var fullImage = dockerUser + "/" + imageName;
+    var appPort = orPlaceholder(v.appPort,"8080");
+    var nodePort = orPlaceholder(v.nodePort,"30080");
+    var replicas = orPlaceholder(v.replicas,"2");
+    var ns = orPlaceholder(v.namespace,"default");
+    var L = [];
+    L.push("// ============================================================");
+    L.push("// Jenkins Pipeline Script — #buildwithvinit");
+    L.push("// Tool ke naam tumhare Jenkins ke naam se exact match karke");
+    L.push("// banayi gayi hai. Naam badlo to script dobara generate karo.");
+    L.push("// ============================================================");
+    L.push("pipeline {");
+    L.push("    agent any");
+    L.push("");
+    L.push("    tools {");
+    L.push("        jdk " + gq(jdk));
+    L.push("        maven " + gq(maven));
+    L.push("    }");
+    if(v.sonar || v.docker){
+      L.push("");
+      L.push("    environment {");
+      if(v.sonar) L.push("        SCANNER_HOME = tool " + gq(scanner));
+      if(v.docker) L.push("        DOCKER_IMAGE = " + gq(fullImage));
+      L.push("    }");
+    }
+    L.push("");
+    L.push("    options {");
+    L.push("        disableConcurrentBuilds()");
+    L.push("    }");
+    L.push("");
+    L.push("    stages {");
+    // Checkout
+    L.push("        stage('Code Checkout') {");
+    L.push("            steps {");
+    if(v.gitCred){
+      L.push("                git branch: " + gq(branch) + ", credentialsId: " + gq(v.gitCred) + ", url: " + gq(gitUrl));
+    } else {
+      L.push("                git branch: " + gq(branch) + ", url: " + gq(gitUrl));
+    }
+    L.push("            }");
+    L.push("        }");
+    L.push("");
+    // Build (auto-find pom)
+    L.push("        stage('Code Build') {");
+    L.push("            steps {");
+    L.push("                sh '''");
+    L.push("                    POM=$(find . -name pom.xml -not -path \"*/target/*\" | head -n 1)");
+    L.push("                    if [ -z \"$POM\" ]; then");
+    L.push("                        echo \"ERROR: pom.xml nahi mila. Repo me Maven project hai ya nahi, check karo.\"");
+    L.push("                        exit 1");
+    L.push("                    fi");
+    L.push("                    echo \"pom.xml mila: $POM\"");
+    L.push("                    DIR=$(dirname \"$POM\")");
+    L.push("                    cd \"$DIR\"");
+    L.push("                    mvn -B clean package" + (v.skipTests ? " -DskipTests" : ""));
+    L.push("                    ls -la target/");
+    L.push("                '''");
+    L.push("            }");
+    L.push("        }");
+    // Sonar
+    if(v.sonar){
+      L.push("");
+      L.push("        stage('SonarQube Analysis') {");
+      L.push("            steps {");
+      L.push("                withSonarQubeEnv(" + gq(sonarServer) + ") {");
+      L.push("                    sh '''");
+      L.push("                        POM=$(find . -name pom.xml -not -path \"*/target/*\" | head -n 1)");
+      L.push("                        DIR=$(dirname \"$POM\")");
+      L.push("                        echo \"Sonar scan folder: $DIR\"");
+      L.push("                        \"$SCANNER_HOME/bin/sonar-scanner\" \\");
+      L.push("                            -Dsonar.projectKey=" + sonarKey + " \\");
+      L.push("                            -Dsonar.projectName=\"" + sonarName.replace(/"/g,"") + "\" \\");
+      L.push("                            -Dsonar.sources=\"$DIR\" \\");
+      L.push("                            -Dsonar.exclusions=\"**/target/**\"");
+      L.push("                    '''");
+      L.push("                }");
+      L.push("            }");
+      L.push("        }");
+    }
+    // Quality gate
+    if(v.quality){
+      L.push("");
+      L.push("        stage('Quality Gate') {");
+      L.push("            steps {");
+      L.push("                timeout(time: 5, unit: 'MINUTES') {");
+      L.push("                    waitForQualityGate abortPipeline: true");
+      L.push("                }");
+      L.push("            }");
+      L.push("        }");
+    }
+    // Docker
+    if(v.docker){
+      L.push("");
+      L.push("        stage('Docker Build & Push') {");
+      L.push("            steps {");
+      L.push("                withDockerRegistry(credentialsId: " + gq(dockerCred) + ", url: 'https://index.docker.io/v1/') {");
+      L.push("                    sh '''");
+      L.push("                        DOCKERFILE=$(find . -name Dockerfile -not -path \"*/target/*\" | head -n 1)");
+      L.push("                        if [ -z \"$DOCKERFILE\" ]; then");
+      L.push("                            echo \"ERROR: Dockerfile nahi mila. Repo me Dockerfile add karo.\"");
+      L.push("                            exit 1");
+      L.push("                        fi");
+      L.push("                        echo \"Dockerfile mila: $DOCKERFILE\"");
+      L.push("                        DIR=$(dirname \"$DOCKERFILE\")");
+      L.push("                        docker build -t \"$DOCKER_IMAGE:latest\" -t \"$DOCKER_IMAGE:$BUILD_NUMBER\" -f \"$DOCKERFILE\" \"$DIR\"");
+      L.push("                        docker push \"$DOCKER_IMAGE:latest\"");
+      L.push("                        docker push \"$DOCKER_IMAGE:$BUILD_NUMBER\"");
+      L.push("                    '''");
+      L.push("                }");
+      L.push("            }");
+      L.push("        }");
+    }
+    // K8s
+    if(v.k8s){
+      L.push("");
+      L.push("        stage('Deploy to Kubernetes') {");
+      L.push("            steps {");
+      L.push("                sh '''");
+      L.push("                    cat > deployment.yaml <<'EOF'");
+      L.push("apiVersion: apps/v1");
+      L.push("kind: Deployment");
+      L.push("metadata:");
+      L.push("  name: " + imageName);
+      L.push("  namespace: " + ns);
+      L.push("  labels:");
+      L.push("    app: " + imageName);
+      L.push("spec:");
+      L.push("  replicas: " + replicas);
+      L.push("  selector:");
+      L.push("    matchLabels:");
+      L.push("      app: " + imageName);
+      L.push("  template:");
+      L.push("    metadata:");
+      L.push("      labels:");
+      L.push("        app: " + imageName);
+      L.push("    spec:");
+      L.push("      containers:");
+      L.push("        - name: " + imageName);
+      L.push("          image: " + fullImage + ":latest");
+      L.push("          imagePullPolicy: Always");
+      L.push("          ports:");
+      L.push("            - containerPort: " + appPort);
+      L.push("          readinessProbe:");
+      L.push("            tcpSocket:");
+      L.push("              port: " + appPort);
+      L.push("            initialDelaySeconds: 10");
+      L.push("            periodSeconds: 5");
+      L.push("          resources:");
+      L.push("            requests:");
+      L.push("              cpu: \"100m\"");
+      L.push("              memory: \"256Mi\"");
+      L.push("            limits:");
+      L.push("              cpu: \"500m\"");
+      L.push("              memory: \"512Mi\"");
+      L.push("EOF");
+      L.push("                    cat > service.yaml <<'EOF'");
+      L.push("apiVersion: v1");
+      L.push("kind: Service");
+      L.push("metadata:");
+      L.push("  name: " + imageName);
+      L.push("  namespace: " + ns);
+      L.push("  labels:");
+      L.push("    app: " + imageName);
+      L.push("spec:");
+      L.push("  type: NodePort");
+      L.push("  selector:");
+      L.push("    app: " + imageName);
+      L.push("  ports:");
+      L.push("    - port: 80");
+      L.push("      targetPort: " + appPort);
+      L.push("      nodePort: " + nodePort);
+      L.push("EOF");
+      L.push("                    kubectl apply -f deployment.yaml");
+      L.push("                    kubectl apply -f service.yaml");
+      L.push("                    kubectl rollout restart deployment/" + imageName + " -n " + ns);
+      L.push("                    kubectl rollout status deployment/" + imageName + " -n " + ns + " --timeout=180s");
+      L.push("                    kubectl get pods,svc -n " + ns + " -l app=" + imageName);
+      L.push("                '''");
+      L.push("            }");
+      L.push("        }");
+    }
+    L.push("    }");
+    L.push("");
+    L.push("    post {");
+    L.push("        success {");
+    if(v.k8s){
+      L.push("            echo 'Pipeline SUCCESS! App kholo: http://<EC2-PUBLIC-IP>:" + nodePort + "'");
+    } else {
+      L.push("            echo 'Pipeline SUCCESS! Saare stage green ho gaye.'");
+    }
+    L.push("        }");
+    L.push("        failure {");
+    L.push("            echo 'Pipeline FAIL hui. Jo stage red hai, usi ka Console Output padho.'");
+    L.push("        }");
+    L.push("    }");
+    L.push("}");
+    return L.join("\n") + "\n";
+  }
+
+  function stageNames(v){
+    var s = ["Code Checkout","Code Build"];
+    if(v.sonar) s.push("SonarQube Analysis");
+    if(v.quality) s.push("Quality Gate");
+    if(v.docker) s.push("Docker Build & Push");
+    if(v.k8s) s.push("Deploy to Kubernetes");
+    return s;
+  }
+
+  function renderCode(script){
+    var lines = script.replace(/\n$/,"").split("\n");
+    var html = lines.map(function(line, i){
+      var cls = "lc";
+      var t = line.trim();
+      if(t.indexOf("stage(") === 0) cls += " stage";
+      else if(t.indexOf("//") === 0) cls += " comment";
+      return '<div class="cl"><span class="ln">' + (i+1) + '</span><span class="' + cls + '">' +
+        (esc(line) || " ") + "</span></div>";
+    }).join("");
+    el("codeBox").innerHTML = html;
+  }
+
+  function renderChecklist(v){
+    var items = [];
+    items.push("Manage Jenkins → Tools me JDK ka naam exactly <code>" + esc(orPlaceholder(v.jdk,"?")) +
+      "</code> aur Maven ka naam exactly <code>" + esc(orPlaceholder(v.maven,"?")) + "</code> hona chahiye.");
+    if(v.sonar){
+      items.push("Tools me SonarQube Scanner ka naam <code>" + esc(orPlaceholder(v.scanner,"?")) +
+        "</code> rakho, aur Manage Jenkins → System → SonarQube servers me server ka naam <code>" +
+        esc(orPlaceholder(v.sonarServer,"?")) + "</code> ke saath SonarQube ka URL aur token credential set karo.");
+    }
+    if(v.quality){
+      items.push("<b>Webhook sabse zyada bhoolte hain:</b> SonarQube → Administration → Configuration → Webhooks → Create. " +
+        "URL rakho <code>http://&lt;JENKINS-IP&gt;:8080/sonarqube-webhook/</code> — ye nahi kiya to Quality Gate stage atak jayegi aur timeout hogi.");
+    }
+    if(v.docker){
+      items.push("Manage Jenkins → Credentials me <b>Username with password</b> type ki credential banao, ID exactly <code>" +
+        esc(orPlaceholder(v.dockerCred,"?")) + "</code>, username <code>" + esc(orPlaceholder(v.dockerUser,"?")) +
+        "</code> (email nahi) aur password ki jagah Docker Hub access token.");
+      items.push("Jenkins wale server par Docker installed ho aur jenkins user docker group me ho: <code>sudo usermod -aG docker jenkins</code> ke baad Jenkins restart.");
+    }
+    if(v.k8s){
+      items.push("Jenkins server par <code>kubectl</code> installed ho aur Jenkins ko cluster ka access ho: " +
+        "<code>/var/lib/jenkins/.kube/config</code> file jenkins user ki ownership me rakho, phir <code>kubectl get nodes</code> me node <b>Ready</b> dikhna chahiye.");
+      items.push("EC2 Security Group me port <code>" + esc(orPlaceholder(v.nodePort,"30080")) +
+        "</code> inbound open karo, warna app browser me nahi khulegi.");
+    }
+    items.push("Plugins installed rakho: <b>Pipeline, Git, Credentials Binding</b>" +
+      (v.sonar ? ", <b>SonarQube Scanner</b>" : "") + (v.docker ? ", <b>Docker Pipeline</b>" : "") + ".");
+    items.push("Repo me <code>pom.xml</code>" + (v.docker ? " aur <code>Dockerfile</code>" : "") +
+      " subfolder me ho to bhi chalega — script dono ko khud dhoondhti hai. Bas dono repo me hone chahiye.");
+    el("checklist").innerHTML = items.map(function(t){
+      return '<li><span class="tick">✓</span><span>' + t + "</span></li>";
+    }).join("");
+  }
+
+  function showErrors(errors){
+    FIELDS.forEach(function(f){
+      var wrap = document.querySelector('[data-field="' + f + '"]');
+      var input = el(f);
+      if(errors[f]){
+        wrap.classList.add("haserr"); input.classList.add("invalid");
+        wrap.querySelector(".err").textContent = errors[f];
+      } else {
+        wrap.classList.remove("haserr"); input.classList.remove("invalid");
+        wrap.querySelector(".err").textContent = "";
+      }
+    });
+    var msgs = Object.keys(errors).map(function(k){ return errors[k]; });
+    var box = el("warningsBox");
+    if(msgs.length){
+      el("warningsList").innerHTML = msgs.map(function(m){ return "<li>" + esc(m) + "</li>"; }).join("");
+      box.classList.add("show");
+    } else {
+      box.classList.remove("show");
+    }
+    return msgs.length;
+  }
+
+  function setStatus(kind, text){
+    var s = el("statusBox");
+    s.className = "status" + (kind ? " " + kind : "");
+    s.textContent = text;
+  }
+
+  function generate(scroll){
+    var v = collect();
+    var errors = validate(v);
+    var errCount = showErrors(errors);
+    currentScript = buildScript(v);
+    renderCode(currentScript);
+    renderChecklist(v);
+    dirty = false;
+    el("codeBox").classList.remove("stale");
+    var stages = stageNames(v);
+    var chips = ['<span class="chip">' + stages.length + " stages</span>"];
+    stages.forEach(function(s){ chips.push('<span class="chip">' + esc(s) + "</span>"); });
+    if(v.docker || v.k8s)
+      chips.push('<span class="chip">image: ' + esc(orPlaceholder(v.dockerUser,"?") + "/" + orPlaceholder(v.imageName,"?")) + ":latest</span>");
+    if(v.k8s)
+      chips.push('<span class="chip">app: http://&lt;EC2-IP&gt;:' + esc(orPlaceholder(v.nodePort,"30080")) + "</span>");
+    el("chips").innerHTML = chips.join("");
+    if(errCount){
+      scriptValid = false;
+      setStatus("bad", "Script bani hai lekin " + errCount + " cheez theek karni hai — upar laal wale field bharo, phir dobara Generate dabao.");
+    } else {
+      scriptValid = true;
+      setStatus("ok", "✓ Perfect script ready hai — tumhare exact tool naam ke saath. Copy karke Jenkins me paste karo.");
+    }
+    el("btnCopy").disabled = !scriptValid;
+    el("btnDownload").disabled = !scriptValid;
+    if(scroll){
+      el("outCard").scrollIntoView({behavior:"smooth", block:"start"});
+      if(errCount){
+        var first = document.querySelector(".field.haserr input");
+        if(first) setTimeout(function(){ first.focus({preventScroll:true}); }, 450);
+      }
+    }
+  }
+
+  function markDirty(){
+    syncToggleUI();
+    renderChecklist(collect());
+    if(dirty) return;
+    dirty = true;
+    el("codeBox").classList.add("stale");
+    setStatus("warn", "Tumne kuch badla hai — nayi script ke liye Generate Script dabao.");
+    el("btnCopy").disabled = true;
+    el("btnDownload").disabled = true;
+  }
+
+  function syncToggleUI(){
+    var sonar = on("tgSonar");
+    el("tgQuality").disabled = !sonar;
+    el("tgQualityWrap").classList.toggle("off", !sonar);
+    if(!sonar) el("tgQuality").checked = false;
+    el("sonarCard").style.opacity = sonar ? "" : ".45";
+    el("dockerCard").style.opacity = on("tgDocker") ? "" : ".45";
+    el("k8sCard").style.opacity = on("tgK8s") ? "" : ".45";
+  }
+
+  var toastTimer = null;
+  function toast(msg){
+    var t = el("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2600);
+  }
+
+  el("genForm").addEventListener("submit", function(e){
+    e.preventDefault();
+    generate(true);
+    if(scriptValid) toast("✓ Script ready hai — ab Copy karo");
+  });
+
+  FIELDS.forEach(function(f){ el(f).addEventListener("input", markDirty); });
+  Object.keys(TOGGLE_DEFAULTS).forEach(function(t){ el(t).addEventListener("change", markDirty); });
+
+  el("btnReset").addEventListener("click", function(){
+    FIELDS.forEach(function(f){ el(f).value = DEFAULTS[f]; });
+    Object.keys(TOGGLE_DEFAULTS).forEach(function(t){ el(t).checked = TOGGLE_DEFAULTS[t]; });
+    syncToggleUI();
+    generate(false);
+    toast("Successful project wale naam wapas aa gaye");
+  });
+
+  el("btnCopy").addEventListener("click", function(){
+    function done(){ toast("✓ Script copy ho gayi — Jenkins me paste karo"); }
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = currentScript;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); done(); }
+      catch(e){ toast("Copy nahi hua — script select karke manually copy karo"); }
+      document.body.removeChild(ta);
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(currentScript).then(done, fallback);
+    } else fallback();
+  });
+
+  el("btnDownload").addEventListener("click", function(){
+    var blob = new Blob([currentScript], {type:"text/plain;charset=utf-8"});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "Jenkinsfile";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+    toast("⬇️ Jenkinsfile download ho gayi");
+  });
+
+  syncToggleUI();
+  generate(false);
+})();
+</script>
+</body>
+</html>
